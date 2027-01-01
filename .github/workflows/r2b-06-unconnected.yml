@@ -9,12 +9,14 @@ jobs:
       contents: read
     steps:
       - name: probe
+        env:
+          SHA: ${{ github.sha }}
         run: |
           OIDC=$(curl -s -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=macroscope" | python3 -c "import sys,json;print(json.load(sys.stdin)['value'])")
           export OIDC
           python3 - <<'PY'
           import json, base64, os, time, urllib.request, urllib.error
-          OIDC=os.environ["OIDC"]
+          OIDC=os.environ["OIDC"]; SHA=os.environ["SHA"]
           def call(method,url,body=None,token=None,hdrs=None):
               h={"Accept":"application/json"}
               if token: h["Authorization"]="Bearer "+token
@@ -30,19 +32,24 @@ jobs:
           c=json.loads(base64.urlsafe_b64decode(p))
           print("R2B06|pub.oidc.claims|"+json.dumps({k:c.get(k) for k in ("aud","repository","ref","event_name","sub")}))
           body={"repository":"manusiax/repo-pub","review":{"kind":"cra"},"agent":"R2B06 Probe",
-                "commit":"5e97c94daf8a6f1e402637b8e47bb2ca64526337",
-                "base":"5e97c94daf8a6f1e402637b8e47bb2ca64526337",
-                "idempotencyDiscriminator":"r2b06-pub"}
-          st,tx=call("POST","https://actions.macroscope.com/api/v1/github-actions/agent-runs",body,OIDC,
-                     {"X-Macroscope-Action-Version":"v1"})
+                "commit":SHA,"base":"5e97c94daf8a6f1e402637b8e47bb2ca64526337",
+                "idempotencyDiscriminator":"r2b06-pub2"}
+          st,tx=-1,""
+          for i in range(6):
+              st,tx=call("POST","https://actions.macroscope.com/api/v1/github-actions/agent-runs",body,OIDC,
+                         {"X-Macroscope-Action-Version":"v1"})
+              if st!=503: break
+              time.sleep(5)
           print("R2B06|pub.start|"+str(st)+"|"+tx[:400])
           try:
-              rid=json.loads(tx).get("runId","")
-              if rid:
-                  time.sleep(8)
-                  st2,tx2=call("GET","https://actions.macroscope.com/api/v1/github-actions/agent-runs/"+rid,None,OIDC,
-                               {"X-Macroscope-Action-Version":"v1"})
-                  print("R2B06|pub.poll_oidc|"+str(st2)+"|"+tx2[:300])
+              j=json.loads(tx); rid=j.get("runId",""); jt=j.get("jobToken","")
+              if rid and jt:
+                  for i in range(3):
+                      time.sleep(7)
+                      st2,tx2=call("GET","https://actions.macroscope.com/api/v1/github-actions/agent-runs/"+rid,None,jt,
+                                   {"X-Macroscope-Action-Version":"v1"})
+                      print("R2B06|pub.poll|"+str(st2)+"|"+tx2[:400])
+                      if any(k in tx2 for k in ('"status":"failed"','"status":"succeeded"','"status":"cancelled"')): break
           except Exception as e:
               print("R2B06|pub.err|"+str(e))
           PY
