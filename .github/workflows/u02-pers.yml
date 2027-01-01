@@ -1,0 +1,14 @@
+name: u02-pers
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+      - name: run u02 personal probe
+        run: python3 .github/u02_pers.py
