@@ -1,0 +1,19 @@
+name: n06-pers
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+      - name: run n06 personal-workspace probe
+        env:
+          HEAD: e28efbf1a962d83a1a4fd7092efdf42c33a9b3fc
+          PRBASE: 5e97c94daf8a6f1e402637b8e47bb2ca64526337
+          ORG_RUN: 5fcacb8c-6659-405f-a0d3-f30a9e648bcb
+          ORG_APPROV_RUN: c1a17226-1e2c-4125-978d-dbdbde34fe73
+        run: python3 .github/n06_pers.py
