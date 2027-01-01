@@ -1,0 +1,12 @@
+name: o01-personal
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/o01_personal_probe.py
